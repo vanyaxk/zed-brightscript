@@ -1,0 +1,24 @@
+id = "brightscript"
+name = "BrightScript"
+version = "0.0.1"
+schema_version = 1
+authors = ["Ivan Kohut <48260572+vanyaxk@users.noreply.github.com>"]
+description = "BrightScript and BrighterScript (Roku) language support."
+repository = "https://github.com/vanyaxk/zed-brightscript"
+snippets = ["./snippets/brightscript.json", "./snippets/brighterscript.json"]
+
+# One grammar serves both languages: BrighterScript is a superset of BrightScript.
+[grammars.brightscript]
+# grammar.js from https://github.com/smartinellimarco/ombu (languages/brightscript)
+# with changes, plus the generated parser.
+repository = "https://github.com/vanyaxk/tree-sitter-brightscript"
+rev = "428fdd37cfad7d6238a430acddb7d69e7971b0e6"
+
+[language_servers.brighterscript]
+name = "BrighterScript Language Server"
+languages = ["BrightScript", "BrighterScript"]
+
+# The server goes by file extension, these ids are the ones the VS Code client sends.
+[language_servers.brighterscript.language_ids]
+"BrightScript" = "brightscript"
+"BrighterScript" = "brighterscript"

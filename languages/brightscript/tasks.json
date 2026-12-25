@@ -1,0 +1,23 @@
+[
+  {
+    "label": "bsc: build",
+    "command": "npx",
+    "args": [
+      "--no-install",
+      "bsc"
+    ]
+  },
+  {
+    "label": "bsc: build and sideload",
+    "command": "npx",
+    "args": [
+      "--no-install",
+      "bsc",
+      "--deploy",
+      "--host",
+      "$ROKU_HOST",
+      "--password",
+      "$ROKU_PASSWORD"
+    ]
+  }
+]

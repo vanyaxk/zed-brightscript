@@ -1,0 +1,110 @@
+# BrightScript for Zed
+
+BrightScript (`.brs`) and BrighterScript (`.bs`, `.d.bs`) support for the
+[Zed](https://zed.dev) editor, for Roku development.
+
+## What you get
+
+- Syntax highlighting, outline, bracket matching, auto-indent, text objects
+- Diagnostics, hover, completion, go to definition, find references, rename and
+  document symbols from the
+  [BrighterScript language server](https://github.com/rokucommunity/brighterscript)
+- Snippets and two tasks: `bsc: build` and `bsc: build and sideload`
+
+Not included: debugging on a device, SceneGraph XML support, formatting.
+
+## Language server
+
+The extension runs `bsc --lsp --stdio` with Node. It uses, in this order:
+
+1. the command in `lsp.brighterscript.binary.path`, if you set one
+2. `node_modules/brighterscript` at the root of the opened folder (0.56.0 or
+   newer, and no version pinned in the settings), so the
+   editor reports what your build reports
+3. a copy that Zed installs from npm and keeps up to date
+
+Zed opens a project it has not seen before in Restricted Mode, where language
+servers do not run. Trust the project to start the server.
+
+## Settings
+
+All settings go under `lsp.brighterscript` in Zed's settings, or in a project's
+`.zed/settings.json`.
+
+```json
+{
+  "lsp": {
+    "brighterscript": {
+      "binary": {
+        "env": { "NODE_OPTIONS": "--max-old-space-size=4096" }
+      },
+      "settings": {
+        "extension": {
+          "useProjectServer": false
+        },
+        "brightscript": {
+          "projects": [{ "path": "apps/tv/bsconfig.json" }],
+          "languageServer": {
+            "enableThreading": true,
+            "logLevel": "log"
+          }
+        }
+      }
+    }
+  }
+}
+```
+
+| Setting | What it does |
+| --- | --- |
+| `binary.path`, `binary.arguments` | Run your own server command instead. Default arguments: `--lsp --stdio` |
+| `binary.env` | Extra environment variables for the server, on top of the project's shell environment |
+| `settings.extension.useProjectServer` | `false` ignores the project's `node_modules/brighterscript`. Default `true`, or `false` when `version` is set |
+| `settings.extension.version` | Install this version of `brighterscript`, for example `"0.73.10"`, instead of the latest, and use it instead of the project's copy. All projects share one installed copy, so two projects with different pins reinstall it in turn |
+| `settings.brightscript.projects` | Which `bsconfig.json` files or folders are projects. Without it the server looks for `bsconfig.json` files, then for folders with a `manifest` |
+| `settings.brightscript.languageServer.*` | Passed to the server: `enableThreading`, `enableProjectDiscovery`, `projectDiscoveryMaxDepth`, `projectDiscoveryExclude`, `logLevel`, `maxWorkerThreads` |
+| `settings.files.exclude`, `settings.search.exclude` | Glob maps of paths the server should skip |
+
+## Tasks
+
+Both tasks run the project's own `bsc`, so `brighterscript` has to be installed
+in the project (`npm install --save-dev brighterscript`).
+
+`bsc: build and sideload` reads the device address and developer password from
+the `ROKU_HOST` and `ROKU_PASSWORD` environment variables.
+
+## Known limits
+
+- While a block is still being typed, an `if` without `then` does not indent
+  the next line.
+- A method signature inside an `interface` indents the next line one level too
+  far.
+- With a custom `binary.path`, the extension cannot keep the server's
+  worker-thread logs out of the protocol stream, so threading is off unless you
+  turn it on, and files changed outside the editor are not picked up.
+- A large project (1,500 files) can take about 1.7 GB of memory in the server.
+
+## Development
+
+Install [Rust with rustup](https://rustup.rs), then in Zed run
+`zed: install dev extension` and choose this folder. After a rebuild, restart
+Zed to bring the language server back.
+
+```sh
+cargo test          # server-launch logic, and that both languages' queries match
+node --test tests/  # the script loaded into the language server (src/preload.cjs)
+```
+
+The query files and `tasks.json` in `languages/brightscript` and
+`languages/brighterscript` are copies of each other: change both.
+
+## Credits
+
+The grammar and the highlight queries are adapted from the BrightScript
+language of [ombu](https://github.com/smartinellimarco/ombu) (MIT).
+
+The upstream notice is in `THIRD_PARTY_NOTICES.md`.
+
+## License
+
+MIT

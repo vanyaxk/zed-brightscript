@@ -1,0 +1,26 @@
+name = "BrightScript"
+grammar = "brightscript"
+path_suffixes = ["brs"]
+line_comments = ["' "]
+tab_size = 4
+autoclose_before = ",:.)]}"
+# Type sigils are part of a name: name$, count%, ratio!, big#, id&
+word_characters = ["$", "%", "!", "#", "&"]
+# Line-based indentation, for code that does not parse yet while it is being typed.
+# A line that matches indents the next one. Alternatives, in order:
+#   sub name( / function name(, with modifiers
+#   class | interface | namespace | enum, followed by a name
+#   for, while, try, catch
+#   else, else if, elseif
+#   if ... then, with nothing but a comment after `then`
+#   #if, #else, #else if
+#   an anonymous sub( ) / function( ) at the end of the line
+increase_indent_pattern = "(?i)^\\s*(((public|private|protected|override)\\s+)*(sub|function)\\s+\\w+\\s*\\(.*|(class|interface|namespace|enum)\\s+[a-z_].*|(for|while|try|catch)\\b.*|else(\\s*if)?\\b.*|if\\b[^']*\\bthen\\s*('.*)?|#(if|else(\\s*if)?)\\b.*|[^']*\\b(sub|function)\\s*\\([^)]*\\)(\\s+as\\s+\\S+)?\\s*)$"
+# A line that matches moves back one level: block ends, else, catch, next.
+decrease_indent_pattern = "(?i)^\\s*(end\\s*(if|sub|function|for|while|class|interface|namespace|enum|try)|else(\\s*if)?|catch|next|#end\\s*if|#else(\\s*if)?)\\b"
+brackets = [
+    { start = "{", end = "}", close = true, newline = true },
+    { start = "[", end = "]", close = true, newline = true },
+    { start = "(", end = ")", close = true, newline = false },
+    { start = "\"", end = "\"", close = true, newline = false, not_in = ["string", "comment"] },
+]

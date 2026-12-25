@@ -1,0 +1,160 @@
+{
+  "Sub": {
+    "prefix": "sub",
+    "body": [
+      "sub ${1:name}(${2})",
+      "\t$0",
+      "end sub"
+    ],
+    "description": "Sub"
+  },
+  "Function": {
+    "prefix": "function",
+    "body": [
+      "function ${1:name}(${2}) as ${3:dynamic}",
+      "\t$0",
+      "end function"
+    ],
+    "description": "Function"
+  },
+  "If": {
+    "prefix": "if",
+    "body": [
+      "if ${1:condition} then",
+      "\t$0",
+      "end if"
+    ],
+    "description": "If block"
+  },
+  "If else": {
+    "prefix": "ifelse",
+    "body": [
+      "if ${1:condition} then",
+      "\t$2",
+      "else",
+      "\t$0",
+      "end if"
+    ],
+    "description": "If / else block"
+  },
+  "For": {
+    "prefix": "for",
+    "body": [
+      "for ${1:i} = ${2:0} to ${3:count}",
+      "\t$0",
+      "end for"
+    ],
+    "description": "For loop"
+  },
+  "For each": {
+    "prefix": "foreach",
+    "body": [
+      "for each ${1:item} in ${2:items}",
+      "\t$0",
+      "end for"
+    ],
+    "description": "For each loop"
+  },
+  "While": {
+    "prefix": "while",
+    "body": [
+      "while ${1:condition}",
+      "\t$0",
+      "end while"
+    ],
+    "description": "While loop"
+  },
+  "Try": {
+    "prefix": "try",
+    "body": [
+      "try",
+      "\t$1",
+      "catch ${2:e}",
+      "\t$0",
+      "end try"
+    ],
+    "description": "Try / catch"
+  },
+  "Print": {
+    "prefix": "print",
+    "body": [
+      "print \"${1:label}\"; ${2:value}"
+    ],
+    "description": "Print a labelled value"
+  },
+  "Create object": {
+    "prefix": "createobject",
+    "body": [
+      "CreateObject(\"${1:roSGNode}\", \"${2:ContentNode}\")"
+    ],
+    "description": "CreateObject call"
+  },
+  "Observe field": {
+    "prefix": "observe",
+    "body": [
+      "m.top.observeField(\"${1:field}\", \"${2:onFieldChange}\")"
+    ],
+    "description": "Observe a SceneGraph field"
+  },
+  "Find node": {
+    "prefix": "findnode",
+    "body": [
+      "m.${1:node} = m.top.findNode(\"${1:node}\")"
+    ],
+    "description": "Find a SceneGraph node by id"
+  },
+  "Component init": {
+    "prefix": "init",
+    "body": [
+      "sub init()",
+      "\t$0",
+      "end sub"
+    ],
+    "description": "SceneGraph component init"
+  },
+  "Class": {
+    "prefix": "class",
+    "body": [
+      "class ${1:Name}",
+      "\tsub new()",
+      "\t\t$0",
+      "\tend sub",
+      "end class"
+    ],
+    "description": "Class"
+  },
+  "Namespace": {
+    "prefix": "namespace",
+    "body": [
+      "namespace ${1:name}",
+      "\t$0",
+      "end namespace"
+    ],
+    "description": "Namespace"
+  },
+  "Enum": {
+    "prefix": "enum",
+    "body": [
+      "enum ${1:Name}",
+      "\t${2:value} = ${3:0}",
+      "end enum"
+    ],
+    "description": "Enum"
+  },
+  "Interface": {
+    "prefix": "interface",
+    "body": [
+      "interface ${1:Name}",
+      "\t${2:field} as ${3:string}",
+      "end interface"
+    ],
+    "description": "Interface"
+  },
+  "Import": {
+    "prefix": "import",
+    "body": [
+      "import \"pkg:/${1:source/file.bs}\""
+    ],
+    "description": "Import a file"
+  }
+}
