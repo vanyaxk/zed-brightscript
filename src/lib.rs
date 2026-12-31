@@ -13,6 +13,8 @@ const SERVER_ID: &str = "brighterscript";
 const PACKAGE_NAME: &str = "brighterscript";
 const CLI_PATH: &str = "node_modules/brighterscript/dist/cli.js";
 const PACKAGE_JSON_PATH: &str = "node_modules/brighterscript/package.json";
+/// What a package manager puts next to an installed `brighterscript`.
+const PROJECT_BIN_PATH: &str = "node_modules/.bin/bsc";
 
 /// Loaded into the server with `node --require`; see the file for what it does.
 const PRELOAD: &str = include_str!("preload.cjs");
@@ -29,6 +31,25 @@ struct ExtensionSettings {
     use_project_server: bool,
     /// Version of `brighterscript` to install instead of the latest one.
     version: Option<String>,
+}
+
+/// True for `1.2.3` and `1.2.3-alpha.4`. npm also takes ranges, tags, URLs and
+/// other package names where a version goes, and a project's settings must not
+/// be able to put those into the copy that every project shares.
+fn is_exact_version(version: &str) -> bool {
+    let (release, prerelease) = match version.split_once('-') {
+        Some((release, prerelease)) => (release, Some(prerelease)),
+        None => (version, None),
+    };
+    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    release.split('.').count() == 3
+        && release.split('.').all(is_number)
+        && prerelease.is_none_or(|prerelease| {
+            !prerelease.is_empty()
+                && prerelease
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || byte == b'.' || byte == b'-')
+        })
 }
 
 impl ExtensionSettings {
@@ -49,8 +70,8 @@ impl ExtensionSettings {
 }
 
 struct BrightScriptExtension {
-    /// The installed copy was checked against the latest version in this
-    /// session, and no pinned version has been installed over it since.
+    /// The installed copy is the latest version: checked in this session, and
+    /// no pinned version has been installed over it since.
     installed_is_latest: bool,
 }
 
@@ -70,31 +91,37 @@ impl BrightScriptExtension {
         // The update check runs once per session.
         let checked = pinned_version.is_none() && self.installed_is_latest;
         if !(checked && cli_exists) {
-            let version = match pinned_version {
-                Some(version) => Some(version.to_string()),
-                None => latest_version(language_server_id, cli_exists)?,
-            };
-            if let Some(version) = version {
-                self.install(language_server_id, &version, pinned_version.is_some())?;
-            }
             // All projects share one installed copy. After a pinned install,
-            // a project without a pin has to check again.
-            self.installed_is_latest = pinned_version.is_none();
+            // a project without a pin has to check again. So it does after a
+            // check or an update that failed, as when offline.
+            self.installed_is_latest = match pinned_version {
+                Some(version) => {
+                    self.install(language_server_id, version, true)?;
+                    false
+                }
+                None => match latest_version(language_server_id, cli_exists)? {
+                    Some(version) => self.install(language_server_id, &version, false)?,
+                    None => false,
+                },
+            };
         }
         absolute_work_dir_path(CLI_PATH)
     }
 
-    /// Installs `version` unless that version is already there.
+    /// Installs `version` unless that version is already there. Returns
+    /// whether `version` is the installed one afterwards.
     fn install(
         &self,
         language_server_id: &zed::LanguageServerId,
         version: &str,
         pinned: bool,
-    ) -> Result<()> {
-        if self.installed_cli_exists()
-            && zed::npm_package_installed_version(PACKAGE_NAME)?.as_deref() == Some(version)
-        {
-            return Ok(());
+    ) -> Result<bool> {
+        // An installed copy whose version cannot be read is installed again.
+        let installed = zed::npm_package_installed_version(PACKAGE_NAME)
+            .ok()
+            .flatten();
+        if self.installed_cli_exists() && installed.as_deref() == Some(version) {
+            return Ok(true);
         }
         zed::set_language_server_installation_status(
             language_server_id,
@@ -111,8 +138,9 @@ impl BrightScriptExtension {
         // to the latest version is not, while an older copy works.
         if pinned {
             result?;
+            return Ok(true);
         }
-        Ok(())
+        Ok(result.is_ok())
     }
 }
 
@@ -181,13 +209,31 @@ fn supports_lsp_flag(version: &str) -> bool {
     }
 }
 
+/// The version in a `package.json`.
+fn package_version(package_json: &str) -> Option<String> {
+    let package: Value = zed::serde_json::from_str(package_json).ok()?;
+    Some(package.get("version")?.as_str()?.to_string())
+}
+
+/// False only for a version that is known to be too old. Zed reads no files
+/// in folders that git ignores, as `node_modules` mostly is, so the version of
+/// the project's copy is often unknown.
+fn can_run_as_server(version: Option<&str>) -> bool {
+    version.is_none_or(supports_lsp_flag)
+}
+
 /// The project's own `brighterscript`, when it has one that can run as a
 /// language server. Using it keeps the diagnostics in the editor the same as
 /// the ones from the project's build.
 fn project_cli_path(worktree: &zed::Worktree) -> Option<String> {
-    let package_json = worktree.read_text_file(PACKAGE_JSON_PATH).ok()?;
-    let package: Value = zed::serde_json::from_str(&package_json).ok()?;
-    if !supports_lsp_flag(package.get("version")?.as_str()?) {
+    // `which` looks on the disk, where `read_text_file` only knows the files
+    // Zed has indexed.
+    worktree.which(PROJECT_BIN_PATH)?;
+    let version = worktree
+        .read_text_file(PACKAGE_JSON_PATH)
+        .ok()
+        .and_then(|package_json| package_version(&package_json));
+    if !can_run_as_server(version.as_deref()) {
         return None;
     }
     Some(
@@ -253,22 +299,21 @@ impl zed::Extension for BrightScriptExtension {
             .and_then(|settings| settings.binary.as_ref());
         let env = command_env(worktree, binary);
 
-        // `lsp.brighterscript.binary.path` in the user's settings wins.
-        if let Some(path) = binary.and_then(|binary| binary.path.clone()) {
-            return Ok(zed::Command {
-                command: path,
-                args: binary
-                    .and_then(|binary| binary.arguments.clone())
-                    .unwrap_or_else(lsp_args),
-                env,
-            });
-        }
+        // With `lsp.brighterscript.binary.path` set, Zed starts that command
+        // itself and does not call this.
 
         let extension_settings = ExtensionSettings::from_lsp_settings(
             settings
                 .as_ref()
                 .and_then(|settings| settings.settings.as_ref()),
         );
+        if let Some(version) = extension_settings.version.as_deref() {
+            if !is_exact_version(version) {
+                return Err(format!(
+                    "lsp.{SERVER_ID}.settings.{EXTENSION_SETTINGS_KEY}.version must be an exact version such as \"0.73.10\", not {version:?}"
+                ));
+            }
+        }
         let project_cli = extension_settings
             .use_project_server
             .then(|| project_cli_path(worktree))
@@ -318,6 +363,47 @@ mod tests {
         assert!(supports_lsp_flag("1.0.0-alpha.48"));
         assert!(!supports_lsp_flag("0.55.2"));
         assert!(!supports_lsp_flag("garbage"));
+    }
+
+    #[test]
+    fn only_an_exact_version_can_be_pinned() {
+        for version in ["0.73.10", "1.0.0", "1.0.0-alpha.48", "1.0.0-rc-1"] {
+            assert!(is_exact_version(version), "{version}");
+        }
+        for version in [
+            "",
+            "latest",
+            "next",
+            "^0.70.0",
+            "0.70",
+            "0.70.x",
+            "v0.70.0",
+            "0.70.0 ",
+            "1.0.0-",
+            "1.0.0-a/b",
+            "npm:other@1.0.0",
+            "file:../x",
+            "github:user/repo",
+            "https://example.com/x.tgz",
+        ] {
+            assert!(!is_exact_version(version), "{version:?}");
+        }
+    }
+
+    #[test]
+    fn the_project_server_is_refused_only_when_known_to_be_too_old() {
+        let version = |package_json| package_version(package_json);
+        assert_eq!(
+            version(r#"{"version": "0.73.10"}"#).as_deref(),
+            Some("0.73.10")
+        );
+        assert_eq!(version("not json"), None);
+        assert_eq!(version("{}"), None);
+
+        assert!(can_run_as_server(Some("0.56.0")));
+        assert!(!can_run_as_server(Some("0.55.2")));
+        // `node_modules` is ignored by git: Zed cannot read the version.
+        assert!(can_run_as_server(None));
     }
 
     #[test]

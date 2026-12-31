@@ -13,6 +13,15 @@
     "args": [
       "--no-install",
       "bsc",
+      "--deploy"
+    ]
+  },
+  {
+    "label": "bsc: build and sideload to $ROKU_HOST",
+    "command": "npx",
+    "args": [
+      "--no-install",
+      "bsc",
       "--deploy",
       "--host",
       "$ROKU_HOST",

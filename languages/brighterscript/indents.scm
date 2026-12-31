@@ -47,21 +47,9 @@
 (compile_if
   "#end if" @end) @indent
 
-; These lines sit at the level of the line that opened the block. The `end if`
-; keeps out `if a then b() else c()`, which is all on one line.
-(if_statement
-  (else_if_clause) @outdent
-  "end if")
-
-(if_statement
-  (else_clause) @outdent
-  "end if")
-
-[
-  (catch_clause)
-  (compile_else_if)
-  (compile_else)
-] @outdent
+; `else`, `else if`, `catch` and `#else` are moved back by `decrease_indent_pattern`
+; in config.toml. An `@outdent` here would also end the block around the `if` at
+; the second `else if` of a chain.
 
 (_ "[" "]" @end) @indent
 (_ "?[" "]" @end) @indent

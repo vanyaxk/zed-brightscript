@@ -6,10 +6,10 @@ BrightScript (`.brs`) and BrighterScript (`.bs`, `.d.bs`) support for the
 ## What you get
 
 - Syntax highlighting, outline, bracket matching, auto-indent, text objects
-- Diagnostics, hover, completion, go to definition, find references, rename and
+- Diagnostics, hover, completion, go to definition, find references and
   document symbols from the
   [BrighterScript language server](https://github.com/rokucommunity/brighterscript)
-- Snippets and two tasks: `bsc: build` and `bsc: build and sideload`
+- Snippets, and tasks to build and to sideload with `bsc`
 - For SceneGraph component files, once you turn it on (see below): XML
   highlighting and outline, the code in `<script>` elements highlighted as
   BrightScript or BrighterScript, and the language server's diagnostics
@@ -37,10 +37,13 @@ language they had.
 
 The extension runs `bsc --lsp --stdio` with Node. It uses, in this order:
 
-1. the command in `lsp.brighterscript.binary.path`, if you set one
-2. `node_modules/brighterscript` at the root of the opened folder (0.56.0 or
-   newer, and no version pinned in the settings), so the
-   editor reports what your build reports
+1. the command in `lsp.brighterscript.binary.path`, if you set one. Zed starts
+   it as you wrote it, so give it its arguments too:
+   `"arguments": ["--lsp", "--stdio"]`
+2. `node_modules/brighterscript` at the root of the opened folder, when no
+   version is pinned in the settings, so the editor reports what your build
+   reports. It has to be 0.56.0 or newer, the first version that can run as a
+   language server. With an older one, set `useProjectServer` to `false`
 3. a copy that Zed installs from npm and keeps up to date
 
 Zed opens a project it has not seen before in Restricted Mode, where language
@@ -77,10 +80,10 @@ All settings go under `lsp.brighterscript` in Zed's settings, or in a project's
 
 | Setting | What it does |
 | --- | --- |
-| `binary.path`, `binary.arguments` | Run your own server command instead. Default arguments: `--lsp --stdio` |
+| `binary.path`, `binary.arguments` | Run your own server command instead. The arguments are used only with a path, and there are no default ones: pass `["--lsp", "--stdio"]` |
 | `binary.env` | Extra environment variables for the server, on top of the project's shell environment |
 | `settings.extension.useProjectServer` | `false` ignores the project's `node_modules/brighterscript`. Default `true`, or `false` when `version` is set |
-| `settings.extension.version` | Install this version of `brighterscript`, for example `"0.73.10"`, instead of the latest, and use it instead of the project's copy. All projects share one installed copy, so two projects with different pins reinstall it in turn |
+| `settings.extension.version` | Install this version of `brighterscript`, as an exact version such as `"0.73.10"` (no range or tag), instead of the latest, and use it instead of the project's copy. All projects share one installed copy, so two projects with different pins reinstall it in turn |
 | `settings.brightscript.projects` | Which `bsconfig.json` files or folders are projects. Without it the server looks for `bsconfig.json` files, then for folders with a `manifest` |
 | `settings.brightscript.languageServer.*` | Passed to the server: `enableThreading`, `enableProjectDiscovery`, `projectDiscoveryMaxDepth`, `projectDiscoveryExclude`, `logLevel`, `maxWorkerThreads` |
 | `settings.files.exclude`, `settings.search.exclude` | Glob maps of paths the server should skip |
@@ -90,13 +93,19 @@ All settings go under `lsp.brighterscript` in Zed's settings, or in a project's
 Both tasks run the project's own `bsc`, so `brighterscript` has to be installed
 in the project (`npm install --save-dev brighterscript`).
 
-`bsc: build and sideload` reads the device address and developer password from
-the `ROKU_HOST` and `ROKU_PASSWORD` environment variables.
+`bsc: build and sideload` takes the device address and developer password from
+the project's `bsconfig.json`. `bsc: build and sideload to $ROKU_HOST` takes
+them from the `ROKU_HOST` and `ROKU_PASSWORD` environment variables instead;
+both have to be set, and they replace what `bsconfig.json` says.
 
 ## Known limits
 
 - While a block is still being typed, an `if` without `then` does not indent
   the next line.
+- An `if` or a loop with no `end if` yet ends, for the highlighting and the
+  outline, where the function around it ends. An `if` that already has an
+  `else`, and a `try`, do not: until they are closed, the rest of the file can
+  lose its highlighting.
 - A method signature inside an `interface` indents the next line one level too
   far.
 - With a custom `binary.path`, the extension cannot keep the server's
@@ -126,8 +135,8 @@ The query files and `tasks.json` in `languages/brightscript` and
 ## Credits
 
 The grammar and the highlight queries for BrightScript and BrighterScript are
-adapted from the BrightScript language of
-[ombu](https://github.com/smartinellimarco/ombu) (MIT).
+adapted from the BrightScript language of ombu by Marco Martinelli (MIT). Its
+repository, `github.com/smartinellimarco/ombu`, is no longer public.
 
 SceneGraph XML files are parsed with
 [tree-sitter-xml](https://github.com/tree-sitter-grammars/tree-sitter-xml)
