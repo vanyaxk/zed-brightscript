@@ -2,7 +2,8 @@
 
 ## ombu
 
-The files `languages/*/highlights.scm` are adapted from the BrightScript
+The files `languages/brightscript/highlights.scm` and
+`languages/brighterscript/highlights.scm` are adapted from the BrightScript
 highlight queries of [ombu](https://github.com/smartinellimarco/ombu). The
 grammar this extension uses is built from ombu's BrightScript grammar.
 

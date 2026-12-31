@@ -10,8 +10,28 @@ BrightScript (`.brs`) and BrighterScript (`.bs`, `.d.bs`) support for the
   document symbols from the
   [BrighterScript language server](https://github.com/rokucommunity/brighterscript)
 - Snippets and two tasks: `bsc: build` and `bsc: build and sideload`
+- For SceneGraph component files, once you turn it on (see below): XML
+  highlighting and outline, the code in `<script>` elements highlighted as
+  BrightScript or BrighterScript, and the language server's diagnostics
 
-Not included: debugging on a device, SceneGraph XML support, formatting.
+Not included: debugging on a device, formatting.
+
+## SceneGraph XML
+
+`.xml` files are not only Roku components, so the extension does not take them
+over. Map your component files to the `SceneGraph XML` language in the
+project's `.zed/settings.json` (or in your user settings):
+
+```json
+{
+  "file_types": {
+    "SceneGraph XML": ["**/components/**/*.xml"]
+  }
+}
+```
+
+Start a pattern for a folder with `**/`. Other `.xml` files stay with the
+language they had.
 
 ## Language server
 
@@ -100,8 +120,13 @@ The query files and `tasks.json` in `languages/brightscript` and
 
 ## Credits
 
-The grammar and the highlight queries are adapted from the BrightScript
-language of [ombu](https://github.com/smartinellimarco/ombu) (MIT).
+The grammar and the highlight queries for BrightScript and BrighterScript are
+adapted from the BrightScript language of
+[ombu](https://github.com/smartinellimarco/ombu) (MIT).
+
+SceneGraph XML files are parsed with
+[tree-sitter-xml](https://github.com/tree-sitter-grammars/tree-sitter-xml)
+(MIT), which Zed builds when it installs the extension.
 
 The upstream notice is in `THIRD_PARTY_NOTICES.md`.
 

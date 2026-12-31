@@ -14,11 +14,18 @@ snippets = ["./snippets/brightscript.json", "./snippets/brighterscript.json"]
 repository = "https://github.com/vanyaxk/tree-sitter-brightscript"
 rev = "428fdd37cfad7d6238a430acddb7d69e7971b0e6"
 
+# For SceneGraph component files. The same revision as Zed's XML extension uses.
+[grammars.xml]
+repository = "https://github.com/tree-sitter-grammars/tree-sitter-xml"
+rev = "5000ae8f22d11fbe93939b05c1e37cf21117162d"
+path = "xml"
+
 [language_servers.brighterscript]
 name = "BrighterScript Language Server"
-languages = ["BrightScript", "BrighterScript"]
+languages = ["BrightScript", "BrighterScript", "SceneGraph XML"]
 
 # The server goes by file extension, these ids are the ones the VS Code client sends.
 [language_servers.brighterscript.language_ids]
 "BrightScript" = "brightscript"
 "BrighterScript" = "brighterscript"
+"SceneGraph XML" = "xml"
