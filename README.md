@@ -103,6 +103,11 @@ the `ROKU_HOST` and `ROKU_PASSWORD` environment variables.
   worker-thread logs out of the protocol stream, so threading is off unless you
   turn it on, and files changed outside the editor are not picked up.
 - A large project (1,500 files) can take about 1.7 GB of memory in the server.
+- In a SceneGraph XML file, a `<script>` that has attributes but no `type` is
+  not highlighted as code.
+- This extension and Zed's XML extension both bring a grammar called `xml`. If
+  plain XML files lose their highlighting after you install, update or remove
+  one of the two, restart Zed.
 
 ## Development
 
@@ -111,7 +116,7 @@ Install [Rust with rustup](https://rustup.rs), then in Zed run
 Zed to bring the language server back.
 
 ```sh
-cargo test          # server-launch logic, and that both languages' queries match
+cargo test          # server-launch logic, the indent patterns, and that both languages' queries match
 node --test tests/  # the script loaded into the language server (src/preload.cjs)
 ```
 
@@ -126,9 +131,11 @@ adapted from the BrightScript language of
 
 SceneGraph XML files are parsed with
 [tree-sitter-xml](https://github.com/tree-sitter-grammars/tree-sitter-xml)
-(MIT), which Zed builds when it installs the extension.
+(MIT), which Zed builds when it installs the extension. Their highlight and
+indent queries are adapted from tree-sitter-xml and from the
+[XML extension for Zed](https://github.com/sweetppro/zed-xml) (MIT).
 
-The upstream notice is in `THIRD_PARTY_NOTICES.md`.
+The upstream notices are in `THIRD_PARTY_NOTICES.md`.
 
 ## License
 

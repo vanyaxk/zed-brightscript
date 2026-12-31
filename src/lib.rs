@@ -394,6 +394,64 @@ mod tests {
         );
     }
 
+    /// `increase_indent_pattern` of a language, as Zed reads it.
+    fn increase_indent_pattern(language: &str) -> regex::Regex {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("languages")
+            .join(language)
+            .join("config.toml");
+        let config = fs::read_to_string(path).unwrap();
+        let value = config
+            .lines()
+            .find_map(|line| line.strip_prefix("increase_indent_pattern = "))
+            .expect("increase_indent_pattern on one line");
+        // The value is a TOML basic string that only escapes `\\` and `"`,
+        // which JSON reads the same way.
+        let pattern: String = zed::serde_json::from_str(value).unwrap();
+        regex::Regex::new(&pattern).unwrap()
+    }
+
+    #[test]
+    fn the_indent_pattern_opens_a_block_only_where_one_starts() {
+        let opens_a_block = [
+            "sub Main()",
+            "if x then",
+            "IF X THEN",
+            "if x then ' note",
+            "if x then ' it's a note",
+            r#"if x = "it's" then"#,
+            r#"if s = "a" and t = "b'c" then"#,
+            r#"if x = "a""b'c" then"#,
+            r#"else if x = "it's" then"#,
+            "f = function()",
+            "m.cb = sub()",
+            r#"x = "it's" : f = function(a, b) as object"#,
+        ];
+        let does_not = [
+            "if x then y = 1",
+            r#"if x = "it's" then print "y""#,
+            r#"if x = "a then"#,
+            "x = 1 ' if y then",
+            "' if x then",
+            r#"print "if x then""#,
+            "x = 1 ' f = function()",
+            r#"print "sub()""#,
+            "End If",
+        ];
+        for language in ["brightscript", "brighterscript"] {
+            let pattern = increase_indent_pattern(language);
+            for line in opens_a_block {
+                assert!(
+                    pattern.is_match(line),
+                    "{language}: no indent after {line:?}"
+                );
+            }
+            for line in does_not {
+                assert!(!pattern.is_match(line), "{language}: indent after {line:?}");
+            }
+        }
+    }
+
     #[test]
     fn a_pinned_version_wins_over_the_project_server_unless_asked() {
         let pinned = json!({ "extension": { "version": "0.70.0" } });
