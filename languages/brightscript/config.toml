@@ -15,7 +15,7 @@ word_characters = ["$", "%", "!", "#", "&"]
 #   if ... then, with nothing but a comment after `then`
 #   #if, #else, #else if
 #   an anonymous sub( ) / function( ) at the end of the line
-increase_indent_pattern = "(?i)^\\s*(((public|private|protected|override)\\s+)*(sub|function)\\s+\\w+\\s*\\(.*|(class|interface|namespace|enum)\\s+[a-z_].*|(for|while|try|catch)\\b.*|else(\\s*if)?\\b.*|if\\b[^']*\\bthen\\s*('.*)?|#(if|else(\\s*if)?)\\b.*|[^']*\\b(sub|function)\\s*\\([^)]*\\)(\\s+as\\s+\\S+)?\\s*)$"
+increase_indent_pattern = "(?i)^\\s*(((public|private|protected|override)\\s+)*(sub|function)\\s+\\w+\\s*\\(.*|(class|interface|namespace|enum)\\s+[a-z_].*|(for|while|try|catch)\\b.*|else(\\s*if)?\\b.*|if\\b([^'\"]|\"[^\"]*\")*\\bthen\\s*('.*)?|#(if|else(\\s*if)?)\\b.*|([^'\"]|\"[^\"]*\")*\\b(sub|function)\\s*\\([^)]*\\)(\\s+as\\s+\\S+)?\\s*)$"
 # A line that matches moves back one level: block ends, else, catch, next.
 decrease_indent_pattern = "(?i)^\\s*(end\\s*(if|sub|function|for|while|class|interface|namespace|enum|try)|else(\\s*if)?|catch|next|#end\\s*if|#else(\\s*if)?)\\b"
 brackets = [
