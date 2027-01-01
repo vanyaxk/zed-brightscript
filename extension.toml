@@ -11,7 +11,7 @@ snippets = ["./snippets/brightscript.json", "./snippets/brighterscript.json"]
 [grammars.brightscript]
 # grammar.js from ombu's BrightScript language, with changes, plus the generated parser.
 repository = "https://github.com/vanyaxk/tree-sitter-brightscript"
-rev = "849b0a38170f942364f13207cbf0341c5ba315da"
+rev = "10baba6d6774119c55adc3156fe8b54461d0b269"
 
 # For SceneGraph component files. The same revision as Zed's XML extension uses.
 [grammars.xml]

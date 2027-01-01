@@ -1,4 +1,4 @@
-use std::{collections::HashMap, env, fs, path::Path};
+use std::{collections::HashMap, env, fs};
 
 use zed_extension_api::{
     self as zed,
@@ -35,13 +35,19 @@ struct ExtensionSettings {
 
 /// True for `1.2.3` and `1.2.3-alpha.4`. npm also takes ranges, tags, URLs and
 /// other package names where a version goes, and a project's settings must not
-/// be able to put those into the copy that every project shares.
+/// be able to put those into the copy that every project shares. Nor `1.02.3`:
+/// npm installs `1.2.3` for it, which never equals the pin, so every start
+/// would install again.
 fn is_exact_version(version: &str) -> bool {
     let (release, prerelease) = match version.split_once('-') {
         Some((release, prerelease)) => (release, Some(prerelease)),
         None => (version, None),
     };
-    let is_number = |part: &str| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit());
+    let is_number = |part: &str| {
+        !part.is_empty()
+            && part.bytes().all(|byte| byte.is_ascii_digit())
+            && (part == "0" || !part.starts_with('0'))
+    };
     release.split('.').count() == 3
         && release.split('.').all(is_number)
         && prerelease.is_none_or(|prerelease| {
@@ -56,9 +62,15 @@ impl ExtensionSettings {
     fn from_lsp_settings(settings: Option<&Value>) -> Self {
         let extension = settings.and_then(|settings| settings.get(EXTENSION_SETTINGS_KEY));
         let option = |name: &str| extension.and_then(|extension| extension.get(name));
+        // A version that is not text, such as the number 0.73, is kept as
+        // written so that it is reported rather than ignored.
         let version = option("version")
-            .and_then(Value::as_str)
-            .map(str::to_string);
+            .filter(|version| !version.is_null())
+            .map(|version| {
+                version
+                    .as_str()
+                    .map_or_else(|| version.to_string(), str::to_string)
+            });
         Self {
             // Someone who pins a version wants that version, not the project's.
             use_project_server: option("useProjectServer")
@@ -228,7 +240,7 @@ fn can_run_as_server(version: Option<&str>) -> bool {
 fn project_cli_path(worktree: &zed::Worktree) -> Option<String> {
     // `which` looks on the disk, where `read_text_file` only knows the files
     // Zed has indexed.
-    worktree.which(PROJECT_BIN_PATH)?;
+    let bin = worktree.which(PROJECT_BIN_PATH)?;
     let version = worktree
         .read_text_file(PACKAGE_JSON_PATH)
         .ok()
@@ -236,12 +248,16 @@ fn project_cli_path(worktree: &zed::Worktree) -> Option<String> {
     if !can_run_as_server(version.as_deref()) {
         return None;
     }
-    Some(
-        Path::new(&worktree.root_path())
-            .join(CLI_PATH)
-            .to_string_lossy()
-            .to_string(),
-    )
+    cli_of_project_bin(&bin)
+}
+
+/// The CLI of the project whose `node_modules/.bin/bsc` is at `bin`.
+fn cli_of_project_bin(bin: &str) -> Option<String> {
+    // Not joined to `worktree.root_path()`: with one file open in Zed, that is
+    // the file, while `which` looked in its folder. Cut as text, because a
+    // Windows path has `\`, which `Path` does not split on in WASM.
+    let project = &bin[..bin.rfind("node_modules")?];
+    Some(format!("{project}{CLI_PATH}"))
 }
 
 fn lsp_args() -> Vec<String> {
@@ -354,6 +370,8 @@ zed::register_extension!(BrightScriptExtension);
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use super::*;
 
     #[test]
@@ -379,6 +397,8 @@ mod tests {
             "0.70.x",
             "v0.70.0",
             "0.70.0 ",
+            "0.070.0",
+            "00.70.0",
             "1.0.0-",
             "1.0.0-a/b",
             "npm:other@1.0.0",
@@ -404,6 +424,38 @@ mod tests {
         assert!(!can_run_as_server(Some("0.55.2")));
         // `node_modules` is ignored by git: Zed cannot read the version.
         assert!(can_run_as_server(None));
+    }
+
+    #[test]
+    fn the_project_cli_is_found_from_where_its_bin_is() {
+        assert_eq!(
+            cli_of_project_bin("/proj/node_modules/.bin/bsc").as_deref(),
+            Some("/proj/node_modules/brighterscript/dist/cli.js")
+        );
+        // A project inside another package's `node_modules`.
+        assert_eq!(
+            cli_of_project_bin("/a/node_modules/b/node_modules/.bin/bsc").as_deref(),
+            Some("/a/node_modules/b/node_modules/brighterscript/dist/cli.js")
+        );
+        assert_eq!(
+            cli_of_project_bin(r"C:\proj\node_modules\.bin\bsc.cmd").as_deref(),
+            Some(r"C:\proj\node_modules/brighterscript/dist/cli.js")
+        );
+        assert_eq!(cli_of_project_bin("/usr/local/bin/bsc"), None);
+    }
+
+    #[test]
+    fn a_version_that_is_not_text_is_reported_not_ignored() {
+        let settings = json!({ "extension": { "version": 0.73 } });
+        let version = ExtensionSettings::from_lsp_settings(Some(&settings)).version;
+        assert_eq!(version.as_deref(), Some("0.73"));
+        assert!(!is_exact_version(&version.unwrap()));
+
+        let settings = json!({ "extension": { "version": null } });
+        assert_eq!(
+            ExtensionSettings::from_lsp_settings(Some(&settings)).version,
+            None
+        );
     }
 
     #[test]
@@ -480,8 +532,8 @@ mod tests {
         );
     }
 
-    /// `increase_indent_pattern` of a language, as Zed reads it.
-    fn increase_indent_pattern(language: &str) -> regex::Regex {
+    /// An indent pattern of a language, as Zed reads it.
+    fn indent_pattern(language: &str, name: &str) -> regex::Regex {
         let path = Path::new(env!("CARGO_MANIFEST_DIR"))
             .join("languages")
             .join(language)
@@ -489,11 +541,11 @@ mod tests {
         let config = fs::read_to_string(path).unwrap();
         let value = config
             .lines()
-            .find_map(|line| line.strip_prefix("increase_indent_pattern = "))
-            .expect("increase_indent_pattern on one line");
+            .find_map(|line| line.strip_prefix(&format!("{name} = ")).map(str::to_string))
+            .unwrap_or_else(|| panic!("{name} on one line"));
         // The value is a TOML basic string that only escapes `\\` and `"`,
         // which JSON reads the same way.
-        let pattern: String = zed::serde_json::from_str(value).unwrap();
+        let pattern: String = zed::serde_json::from_str(&value).unwrap();
         regex::Regex::new(&pattern).unwrap()
     }
 
@@ -525,7 +577,7 @@ mod tests {
             "End If",
         ];
         for language in ["brightscript", "brighterscript"] {
-            let pattern = increase_indent_pattern(language);
+            let pattern = indent_pattern(language, "increase_indent_pattern");
             for line in opens_a_block {
                 assert!(
                     pattern.is_match(line),
@@ -534,6 +586,51 @@ mod tests {
             }
             for line in does_not {
                 assert!(!pattern.is_match(line), "{language}: indent after {line:?}");
+            }
+        }
+    }
+
+    /// indents.scm has no outdent for these lines: this pattern is all that
+    /// moves an `else` back under its `if`.
+    #[test]
+    fn the_outdent_pattern_matches_lines_that_close_or_continue_a_block() {
+        let outdents = [
+            "else",
+            "Else If x Then ' note",
+            "elseif x then",
+            "catch e",
+            "#else",
+            "#Else If debug",
+            "#end if",
+            "end if",
+            "EndIf",
+            "End Sub",
+            "end function",
+            "end for",
+            "next",
+            "Next i",
+            "end while",
+            "end try",
+            "end class",
+        ];
+        let does_not = [
+            "elsewhere()",
+            "catchUp()",
+            "nextItem = 1",
+            "endpoint = 1",
+            "if a then b() else c()",
+            "x = 1 ' else",
+        ];
+        for language in ["brightscript", "brighterscript"] {
+            let pattern = indent_pattern(language, "decrease_indent_pattern");
+            for line in outdents {
+                assert!(
+                    pattern.is_match(line),
+                    "{language}: no outdent for {line:?}"
+                );
+            }
+            for line in does_not {
+                assert!(!pattern.is_match(line), "{language}: outdent for {line:?}");
             }
         }
     }

@@ -43,7 +43,9 @@ The extension runs `bsc --lsp --stdio` with Node. It uses, in this order:
 2. `node_modules/brighterscript` at the root of the opened folder, when no
    version is pinned in the settings, so the editor reports what your build
    reports. It has to be 0.56.0 or newer, the first version that can run as a
-   language server. With an older one, set `useProjectServer` to `false`
+   language server. With an older one, or when `node_modules/.bin/bsc` is
+   left over from something else and the server does not start, set
+   `useProjectServer` to `false`
 3. a copy that Zed installs from npm and keeps up to date
 
 Zed opens a project it has not seen before in Restricted Mode, where language
@@ -80,7 +82,7 @@ All settings go under `lsp.brighterscript` in Zed's settings, or in a project's
 
 | Setting | What it does |
 | --- | --- |
-| `binary.path`, `binary.arguments` | Run your own server command instead. The arguments are used only with a path, and there are no default ones: pass `["--lsp", "--stdio"]` |
+| `binary.path`, `binary.arguments` | Run your own server command instead. There are no default arguments: pass `["--lsp", "--stdio"]`. Set `arguments` only together with `path`: on their own they replace the extension's arguments and the server does not start |
 | `binary.env` | Extra environment variables for the server, on top of the project's shell environment |
 | `settings.extension.useProjectServer` | `false` ignores the project's `node_modules/brighterscript`. Default `true`, or `false` when `version` is set |
 | `settings.extension.version` | Install this version of `brighterscript`, as an exact version such as `"0.73.10"` (no range or tag), instead of the latest, and use it instead of the project's copy. All projects share one installed copy, so two projects with different pins reinstall it in turn |
@@ -90,7 +92,7 @@ All settings go under `lsp.brighterscript` in Zed's settings, or in a project's
 
 ## Tasks
 
-Both tasks run the project's own `bsc`, so `brighterscript` has to be installed
+All three tasks run the project's own `bsc`, so `brighterscript` has to be installed
 in the project (`npm install --save-dev brighterscript`).
 
 `bsc: build and sideload` takes the device address and developer password from
@@ -102,10 +104,10 @@ both have to be set, and they replace what `bsconfig.json` says.
 
 - While a block is still being typed, an `if` without `then` does not indent
   the next line.
-- An `if` or a loop with no `end if` yet ends, for the highlighting and the
-  outline, where the function around it ends. An `if` that already has an
-  `else`, and a `try`, do not: until they are closed, the rest of the file can
-  lose its highlighting.
+- An `if` or a loop with no closing keyword yet ends, for the highlighting and
+  the outline, where the function around it ends. An `if` that already has an
+  `else` or `else if`, and a `try`, do not: until they are closed, the rest of
+  the file can lose its highlighting.
 - A method signature inside an `interface` indents the next line one level too
   far.
 - With a custom `binary.path`, the extension cannot keep the server's
